@@ -1,0 +1,9 @@
+.vs/
+.vscode/
+.nuget/
+artifacts/
+**/bin/
+**/obj/
+create_icon.py
+*.user
+*.suo
