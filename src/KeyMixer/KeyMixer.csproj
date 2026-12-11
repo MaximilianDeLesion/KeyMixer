@@ -10,12 +10,9 @@
     <AssemblyName>KeyMixer</AssemblyName>
     <Version>1.0.0</Version>
     <Description>KeyMixer — автоматическое переключение раскладки клавиатуры (ЙЦУКЕН ↔ QWERTY)</Description>
-    <ApplicationIcon>Resources\KeyMixer.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
-    <Resource Include="Resources\KeyMixer.png" />
-    <None Include="Resources\KeyMixer.ico" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Resources\ru_words.txt" />
     <EmbeddedResource Include="Resources\en_words.txt" />
   </ItemGroup>

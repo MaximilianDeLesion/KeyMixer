@@ -1,5 +1,5 @@
-using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows.Threading;
 using KeyMixer.Native;
 
 namespace KeyMixer.Services;
@@ -13,9 +13,10 @@ public class TrayIconManager : IDisposable
     public const int CmdExit = 1004;
 
     private readonly NativeMessageWindow _window;
+    private readonly DispatcherTimer _retryTimer;
     private NativeMethods.NOTIFYICONDATA _nid;
+    private int _retryCount;
     private bool _disposed;
-    private bool _ownsIcon;
 
     public event Action? LeftClick;
     public event Action? DoubleClick;
@@ -24,14 +25,6 @@ public class TrayIconManager : IDisposable
     public TrayIconManager(NativeMessageWindow window)
     {
         _window = window;
-        string iconPath = Path.Combine(AppContext.BaseDirectory, "Resources", "KeyMixer.ico");
-        IntPtr icon = NativeMethods.LoadImage(IntPtr.Zero, iconPath,
-            NativeMethods.IMAGE_ICON, 0, 0,
-            NativeMethods.LR_LOADFROMFILE | NativeMethods.LR_DEFAULTSIZE);
-        _ownsIcon = icon != IntPtr.Zero;
-        if (icon == IntPtr.Zero)
-            icon = NativeMethods.LoadIcon(IntPtr.Zero, (IntPtr)32512); // IDI_APPLICATION
-
         _nid = new NativeMethods.NOTIFYICONDATA
         {
             cbSize = (uint)Marshal.SizeOf<NativeMethods.NOTIFYICONDATA>(),
@@ -39,14 +32,38 @@ public class TrayIconManager : IDisposable
             uID = 1,
             uFlags = NativeMethods.NIF_MESSAGE | NativeMethods.NIF_ICON | NativeMethods.NIF_TIP,
             uCallbackMessage = NativeMethods.WM_TRAYICON,
-            hIcon = icon,
+            hIcon = NativeMethods.LoadIcon(IntPtr.Zero, (IntPtr)32512), // IDI_APPLICATION
             szTip = "KeyMixer"
         };
-        NativeMethods.Shell_NotifyIcon(NativeMethods.NIM_ADD, ref _nid);
+
+        _retryTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+        _retryTimer.Tick += (_, _) =>
+        {
+            if (_disposed || ++_retryCount > 20 || TryAddIcon())
+                _retryTimer.Stop();
+        };
+
+        if (!TryAddIcon())
+            _retryTimer.Start();
 
         window.TrayLeftClick += () => LeftClick?.Invoke();
         window.TrayDoubleClick += () => DoubleClick?.Invoke();
         window.TrayRightClick += () => MenuCommand?.Invoke(ShowMenu());
+        window.TaskbarCreated += OnTaskbarCreated;
+    }
+
+    private bool TryAddIcon()
+    {
+        if (_disposed) return false;
+        return NativeMethods.Shell_NotifyIcon(NativeMethods.NIM_ADD, ref _nid);
+    }
+
+    private void OnTaskbarCreated()
+    {
+        if (_disposed) return;
+        _retryCount = 0;
+        if (!TryAddIcon())
+            _retryTimer.Start();
     }
 
     private int ShowMenu()
@@ -59,10 +76,12 @@ public class TrayIconManager : IDisposable
         NativeMethods.AppendMenu(hMenu, NativeMethods.MF_STRING, new UIntPtr(CmdExit), "Выход");
 
         NativeMethods.GetCursorPos(out var pt);
+        NativeMethods.SetForegroundWindow(_window.Handle);
         int cmd = NativeMethods.TrackPopupMenu(
             hMenu,
             NativeMethods.TPM_RETURNCMD | NativeMethods.TPM_RIGHTBUTTON,
             pt.x, pt.y, 0, _window.Handle, IntPtr.Zero);
+        NativeMethods.PostMessage(_window.Handle, NativeMethods.WM_NULL, IntPtr.Zero, IntPtr.Zero);
 
         NativeMethods.DestroyMenu(hMenu);
         return cmd;
@@ -71,15 +90,17 @@ public class TrayIconManager : IDisposable
     public void UpdateTip(string tip)
     {
         if (_disposed) return;
-        _nid.szTip = tip;
-        NativeMethods.Shell_NotifyIcon(NativeMethods.NIM_MODIFY, ref _nid);
+        _nid.szTip = tip.Length > 127 ? tip[..127] : tip;
+        if (!NativeMethods.Shell_NotifyIcon(NativeMethods.NIM_MODIFY, ref _nid))
+            TryAddIcon();
     }
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
+        _retryTimer.Stop();
+        _window.TaskbarCreated -= OnTaskbarCreated;
         NativeMethods.Shell_NotifyIcon(NativeMethods.NIM_DELETE, ref _nid);
-        if (_ownsIcon) NativeMethods.DestroyIcon(_nid.hIcon);
     }
 }

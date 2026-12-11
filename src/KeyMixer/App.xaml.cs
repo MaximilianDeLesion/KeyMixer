@@ -23,7 +23,8 @@ public partial class App : Application
     private ClipboardWindow? _clipboardWindow;
     private MainWindow? _mainWindow;
     private IntPtr _prevForeground = IntPtr.Zero;
-    private bool _suspendClipboardHistory;
+    private volatile bool _suppressClipboardHistory;
+    private int _isConvertingSelection;
 
     public AppSettings Settings { get; private set; } = new();
 
@@ -96,6 +97,10 @@ public partial class App : Application
             !_hotkeyManager!.Register(HotkeyManager.IdClipboard, Settings.ClipboardHotkey, out var err2))
             errors.Add($"«{Settings.ClipboardHotkey}»: {err2}");
 
+        if (!string.IsNullOrWhiteSpace(Settings.ConvertSelectionHotkey) &&
+            !_hotkeyManager!.Register(HotkeyManager.IdConvertSelection, Settings.ConvertSelectionHotkey, out var err3))
+            errors.Add($"«{Settings.ConvertSelectionHotkey}»: {err3}");
+
         if (errors.Count > 0)
             _trayIcon?.UpdateTip("KeyMixer — ошибка регистрации горячих клавиш: " + string.Join("; ", errors));
     }
@@ -112,87 +117,17 @@ public partial class App : Application
         switch (id)
         {
             case HotkeyManager.IdToggleLayout:
-                _ = ConvertSelectedTextOrToggleLayout();
+                _layoutManager.ToggleLayout();
                 _keyboardHook?.ResetBuffer();
                 break;
 
             case HotkeyManager.IdClipboard:
                 ShowClipboardHistory();
                 break;
-        }
-    }
 
-    private async Task ConvertSelectedTextOrToggleLayout()
-    {
-        _suspendClipboardHistory = true;
-        bool clipboardChanged = false;
-        IDataObject? previousClipboard = null;
-
-        try
-        {
-            // Даём пользователю отпустить клавиши сочетания, чтобы они не
-            // смешались с эмулируемым Ctrl+C.
-            await Task.Delay(100);
-            previousClipboard = GetClipboardDataObject();
-            uint sequenceBefore = NativeMethods.GetClipboardSequenceNumber();
-            _layoutManager.SendCopy();
-            await Task.Delay(150);
-
-            clipboardChanged = NativeMethods.GetClipboardSequenceNumber() != sequenceBefore;
-            if (!clipboardChanged || !Clipboard.ContainsText())
-            {
-                // Выделения нет: сохраняем прежнее поведение клавиши.
-                _layoutManager.ToggleLayout();
-                return;
-            }
-
-            string selected = Clipboard.GetText();
-            if (selected.Length == 0)
-            {
-                _layoutManager.ToggleLayout();
-                return;
-            }
-
-            string lang = LayoutManager.GetLanguageFromLayout(
-                _layoutManager.GetForegroundKeyboardLayout());
-            string converted = LayoutConverter.Convert(selected, lang == "ru");
-            if (converted != selected)
-                _layoutManager.SendText(converted);
-            _layoutManager.ToggleLayout();
-            DebugLog.Write($"manual: преобразовано выделение, символов={selected.Length}, раскладка={lang}");
-        }
-        catch (Exception ex)
-        {
-            DebugLog.Write($"manual: ОШИБКА преобразования выделения: {ex.Message}");
-        }
-        finally
-        {
-            if (clipboardChanged && previousClipboard != null)
-                RestoreClipboard(previousClipboard);
-            _suspendClipboardHistory = false;
-        }
-    }
-
-    private static IDataObject? GetClipboardDataObject()
-    {
-        for (int i = 0; i < 5; i++)
-        {
-            try { return Clipboard.GetDataObject(); }
-            catch { Thread.Sleep(30); }
-        }
-        return null;
-    }
-
-    private static void RestoreClipboard(IDataObject data)
-    {
-        for (int i = 0; i < 5; i++)
-        {
-            try
-            {
-                Clipboard.SetDataObject(data, true);
-                return;
-            }
-            catch { Thread.Sleep(30); }
+            case HotkeyManager.IdConvertSelection:
+                _ = ConvertSelectedTextAsync();
+                break;
         }
     }
 
@@ -285,12 +220,66 @@ public partial class App : Application
         }
     }
 
+    private static string? GetClipboardTextSafe()
+    {
+        for (int i = 0; i < 6; i++)
+        {
+            try
+            {
+                return Clipboard.ContainsText() ? Clipboard.GetText() : null;
+            }
+            catch
+            {
+                Thread.Sleep(25);
+            }
+        }
+        return null;
+    }
+
+    private async Task ConvertSelectedTextAsync()
+    {
+        if (Interlocked.Exchange(ref _isConvertingSelection, 1) != 0) return;
+        _suppressClipboardHistory = true;
+        try
+        {
+            string? previousText = GetClipboardTextSafe();
+            try { Clipboard.Clear(); } catch { }
+
+            _layoutManager.ReleaseModifiers();
+            await Task.Delay(40);
+
+            _layoutManager.SendCopy();
+            await Task.Delay(90);
+
+            string? selected = GetClipboardTextSafe();
+            if (!string.IsNullOrEmpty(selected))
+            {
+                string currentLang = LayoutManager.GetLanguageFromLayout(_layoutManager.GetForegroundKeyboardLayout());
+                var (converted, toEn) = LayoutConverter.ConvertAuto(selected, currentLang);
+
+                SetClipboardText(converted);
+                _layoutManager.SendPaste();
+                _layoutManager.SwitchToLanguage(toEn ? "en" : "ru");
+                _keyboardHook?.ResetBuffer();
+
+                await Task.Delay(120);
+            }
+
+            if (previousText != null)
+                SetClipboardText(previousText);
+        }
+        finally
+        {
+            await Task.Delay(50);
+            _suppressClipboardHistory = false;
+            Interlocked.Exchange(ref _isConvertingSelection, 0);
+        }
+    }
+
     // ---------- буфер обмена ----------
 
     private void OnClipboardUpdated()
     {
-        if (_suspendClipboardHistory) return;
-
         // Чтение буфера откладывается в очередь диспетчера: синхронное чтение
         // прямо внутри оконной процедуры срабатывает слишком рано и может
         // наткнуться на ещё не зафиксированные/занятые данные буфера.
@@ -299,7 +288,7 @@ public partial class App : Application
 
     private void ReadClipboardNow()
     {
-        if (!Settings.ClipboardHistoryEnabled) return;
+        if (!Settings.ClipboardHistoryEnabled || _suppressClipboardHistory) return;
         try
         {
             if (Clipboard.ContainsText())

@@ -13,17 +13,24 @@ public class NativeMessageWindow : IDisposable
     public event Action? TrayLeftClick;
     public event Action? TrayRightClick;
     public event Action? TrayDoubleClick;
+    public event Action? TaskbarCreated;
 
     private readonly HwndSource _source;
+    private readonly int _taskbarCreatedMsg;
 
     public IntPtr Handle => _source.Handle;
 
     public NativeMessageWindow()
     {
+        _taskbarCreatedMsg = unchecked((int)Native.NativeMethods.RegisterWindowMessage("TaskbarCreated"));
         var ps = new HwndSourceParameters("KeyMixerMessageWindow")
         {
+            PositionX = 0,
+            PositionY = 0,
             Width = 0,
-            Height = 0
+            Height = 0,
+            WindowStyle = unchecked((int)0x80000000), // WS_POPUP без WS_VISIBLE — окно полностью скрыто
+            ExtendedWindowStyle = 0x00000080          // WS_EX_TOOLWINDOW
         };
         _source = new HwndSource(ps);
         _source.AddHook(WndProc);
@@ -48,7 +55,11 @@ public class NativeMessageWindow : IDisposable
                 int mouseMsg = lParam.ToInt32() & 0xFFFF;
                 switch (mouseMsg)
                 {
-                    case 0x0202: // WM_LBUTTONDBLCLK
+                    case 0x0202: // WM_LBUTTONUP
+                        TrayLeftClick?.Invoke();
+                        handled = true;
+                        break;
+                    case 0x0203: // WM_LBUTTONDBLCLK
                         TrayDoubleClick?.Invoke();
                         handled = true;
                         break;
@@ -56,10 +67,14 @@ public class NativeMessageWindow : IDisposable
                         TrayRightClick?.Invoke();
                         handled = true;
                         break;
-                    case 0x0203: // WM_LBUTTONUP
-                        TrayLeftClick?.Invoke();
-                        handled = true;
-                        break;
+                }
+                break;
+
+            default:
+                if (_taskbarCreatedMsg != 0 && msg == _taskbarCreatedMsg)
+                {
+                    TaskbarCreated?.Invoke();
+                    handled = true;
                 }
                 break;
         }

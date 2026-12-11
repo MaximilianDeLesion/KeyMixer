@@ -41,9 +41,9 @@ public static class HotkeyParser
 
         if (!TryParseKey(keyPart, out vk)) return false;
 
-        // Одиночная клавиша без модификаторов разрешена только для F1–F24:
+        // Одиночная клавиша без модификаторов разрешена только для F1–F24 и Pause:
         // иначе горячая клавиша срабатывала бы при обычном наборе текста.
-        if (modifiers == 0 && (vk < 0x70 || vk > 0x87)) return false;
+        if (modifiers == 0 && (vk < 0x70 || vk > 0x87) && vk != 0x13) return false;
 
         return true;
     }
@@ -73,6 +73,7 @@ public static class HotkeyParser
         ["backspace"] = 0x08, ["delete"] = 0x2E, ["insert"] = 0x2D,
         ["home"] = 0x24, ["end"] = 0x23, ["pageup"] = 0x21, ["pagedown"] = 0x22,
         ["up"] = 0x26, ["down"] = 0x28, ["left"] = 0x25, ["right"] = 0x27,
+        ["pause"] = 0x13,
     };
 
     private static bool TryParseKey(string key, out uint vk)
@@ -114,6 +115,7 @@ public class HotkeyManager
 {
     public const int IdToggleLayout = 1;
     public const int IdClipboard = 2;
+    public const int IdConvertSelection = 3;
 
     private readonly NativeMessageWindow _window;
     private readonly ModifierComboMonitor _modifierMonitor = new();

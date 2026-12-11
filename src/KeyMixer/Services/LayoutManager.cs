@@ -67,12 +67,16 @@ public class LayoutManager
         IntPtr target = GetOtherLayout(current);
         if (target == IntPtr.Zero) { DebugLog.Write($"toggle: нет другой раскладки (cur={GetLanguageFromLayout(current)})"); return; }
 
-        // ActivateKeyboardLayout меняет раскладку вызывающего потока, а не потока
-        // активного окна (AttachThreadInput здесь не помогает). Просьбу о смене
-        // раскладки нужно передать именно активному окну.
-        bool posted = NativeMethods.PostMessage(fg,
-            NativeMethods.WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, target);
+        bool posted = NativeMethods.PostMessage(fg, NativeMethods.WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, target);
         DebugLog.Write($"toggle: fg={fg} tid={tid} cur={GetLanguageFromLayout(current)} target={GetLanguageFromLayout(target)} posted={posted}");
+    }
+
+    /// <summary>Переключает раскладку активного окна на указанный язык ("ru" или "en").</summary>
+    public void SwitchToLanguage(string lang)
+    {
+        IntPtr target = lang == "ru" ? _ruLayout : lang == "en" ? _enLayout : IntPtr.Zero;
+        if (target != IntPtr.Zero)
+            ActivateLayoutInForeground(target);
     }
 
     /// <summary>Активирует конкретную раскладку в активном окне (для памяти раскладок по приложениям).</summary>
@@ -81,8 +85,7 @@ public class LayoutManager
         if (hkl == IntPtr.Zero) return;
         IntPtr fg = NativeMethods.GetForegroundWindow();
         if (fg == IntPtr.Zero) return;
-        NativeMethods.PostMessage(fg,
-            NativeMethods.WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl);
+        NativeMethods.PostMessage(fg, NativeMethods.WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl);
     }
 
     private IntPtr GetOtherLayout(IntPtr current)
@@ -107,11 +110,18 @@ public class LayoutManager
     /// <summary>Печатает текст посимвольно (Unicode-ввод).</summary>
     public void SendText(string text)
     {
+        if (string.IsNullOrEmpty(text)) return;
         IsInjecting = true;
         try
         {
+            var inputs = new NativeMethods.INPUT[text.Length * 2];
+            int idx = 0;
             foreach (char c in text)
-                SendUnicodeKey(c);
+            {
+                inputs[idx++] = CreateUnicodeInput(c, keyUp: false);
+                inputs[idx++] = CreateUnicodeInput(c, keyUp: true);
+            }
+            NativeMethods.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<NativeMethods.INPUT>());
         }
         finally
         {
@@ -126,8 +136,14 @@ public class LayoutManager
         IsInjecting = true;
         try
         {
+            var inputs = new NativeMethods.INPUT[count * 2];
+            int idx = 0;
             for (int i = 0; i < count; i++)
-                SendVirtualKey(0x08);
+            {
+                inputs[idx++] = CreateVirtualKeyInput(0x08, keyUp: false);
+                inputs[idx++] = CreateVirtualKeyInput(0x08, keyUp: true);
+            }
+            NativeMethods.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<NativeMethods.INPUT>());
         }
         finally
         {
@@ -135,33 +151,48 @@ public class LayoutManager
         }
     }
 
-    /// <summary>Копирует выделенный текст: Ctrl+C.</summary>
-    public void SendCopy()
+    /// <summary>Отпускает зажатые клавиши-модификаторы (перед эмуляцией Ctrl+C / Ctrl+V).</summary>
+    public void ReleaseModifiers()
     {
+        int[] modVks = { 0x10, 0xA0, 0xA1, 0x11, 0xA2, 0xA3, 0x12, 0xA4, 0xA5, 0x5B, 0x5C };
+        var list = new List<NativeMethods.INPUT>();
+        foreach (int vk in modVks)
+        {
+            if ((NativeMethods.GetAsyncKeyState(vk) & 0x8000) != 0)
+                list.Add(CreateVirtualKeyInput((ushort)vk, keyUp: true));
+        }
+        if (list.Count == 0) return;
         IsInjecting = true;
         try
         {
-            SendVirtualKey(0x11);              // Ctrl down
-            SendVirtualKey(0x43);              // C down
-            SendVirtualKey(0x43, keyUp: true); // C up
-            SendVirtualKey(0x11, keyUp: true); // Ctrl up
+            var arr = list.ToArray();
+            NativeMethods.SendInput((uint)arr.Length, arr, Marshal.SizeOf<NativeMethods.INPUT>());
         }
         finally
         {
             IsInjecting = false;
         }
     }
+
+    /// <summary>Копирует выделение в буфер обмена: Ctrl+C.</summary>
+    public void SendCopy() => SendCtrlCombo(0x43); // C
 
     /// <summary>Вставляет буфер обмена: Ctrl+V.</summary>
-    public void SendPaste()
+    public void SendPaste() => SendCtrlCombo(0x56); // V
+
+    private void SendCtrlCombo(ushort vk)
     {
         IsInjecting = true;
         try
         {
-            SendVirtualKey(0x11);              // Ctrl down
-            SendVirtualKey(0x56);              // V down
-            SendVirtualKey(0x56, keyUp: true); // V up
-            SendVirtualKey(0x11, keyUp: true); // Ctrl up
+            var inputs = new[]
+            {
+                CreateVirtualKeyInput(0x11, keyUp: false), // Ctrl down
+                CreateVirtualKeyInput(vk, keyUp: false),
+                CreateVirtualKeyInput(vk, keyUp: true),
+                CreateVirtualKeyInput(0x11, keyUp: true),  // Ctrl up
+            };
+            NativeMethods.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<NativeMethods.INPUT>());
         }
         finally
         {
@@ -169,41 +200,30 @@ public class LayoutManager
         }
     }
 
-    private static void SendUnicodeKey(char c)
+    private static NativeMethods.INPUT CreateUnicodeInput(char c, bool keyUp) => new()
     {
-        var input = new NativeMethods.INPUT
+        type = NativeMethods.INPUT_KEYBOARD,
+        U = new NativeMethods.InputUnion
         {
-            type = NativeMethods.INPUT_KEYBOARD,
-            U = new NativeMethods.InputUnion
+            ki = new NativeMethods.KEYBDINPUT
             {
-                ki = new NativeMethods.KEYBDINPUT
-                {
-                    wVk = 0,
-                    wScan = c,
-                    dwFlags = NativeMethods.KEYEVENTF_UNICODE
-                }
+                wVk = 0,
+                wScan = c,
+                dwFlags = NativeMethods.KEYEVENTF_UNICODE | (keyUp ? NativeMethods.KEYEVENTF_KEYUP : 0)
             }
-        };
-        NativeMethods.SendInput(1, ref input, Marshal.SizeOf<NativeMethods.INPUT>());
+        }
+    };
 
-        input.U.ki.dwFlags |= NativeMethods.KEYEVENTF_KEYUP;
-        NativeMethods.SendInput(1, ref input, Marshal.SizeOf<NativeMethods.INPUT>());
-    }
-
-    private static void SendVirtualKey(ushort vk, bool keyUp = false)
+    private static NativeMethods.INPUT CreateVirtualKeyInput(ushort vk, bool keyUp) => new()
     {
-        var input = new NativeMethods.INPUT
+        type = NativeMethods.INPUT_KEYBOARD,
+        U = new NativeMethods.InputUnion
         {
-            type = NativeMethods.INPUT_KEYBOARD,
-            U = new NativeMethods.InputUnion
+            ki = new NativeMethods.KEYBDINPUT
             {
-                ki = new NativeMethods.KEYBDINPUT
-                {
-                    wVk = vk,
-                    dwFlags = keyUp ? NativeMethods.KEYEVENTF_KEYUP : 0
-                }
+                wVk = vk,
+                dwFlags = keyUp ? NativeMethods.KEYEVENTF_KEYUP : 0
             }
-        };
-        NativeMethods.SendInput(1, ref input, Marshal.SizeOf<NativeMethods.INPUT>());
-    }
+        }
+    };
 }

@@ -21,7 +21,7 @@ public static class StartupManager
             {
                 try
                 {
-                    byte[] data = Encoding.Unicode.GetBytes(exePath + " --minimized");
+                    byte[] data = Encoding.Unicode.GetBytes($"\"{exePath}\" --minimized\0");
                     NativeMethods.RegSetValueEx(key, ValueName, 0, NativeMethods.REG_SZ, data, data.Length);
                 }
                 finally

@@ -14,6 +14,7 @@ public class AppSettings
 
     public string ManualSwitchHotkey { get; set; } = "Ctrl+Shift";
     public string ClipboardHotkey { get; set; } = "Ctrl+Shift+V";
+    public string ConvertSelectionHotkey { get; set; } = "Ctrl+Shift+R";
 
     public List<Replacement> AutoReplacements { get; set; } = new();
     public List<string> LearnedWords { get; set; } = new();

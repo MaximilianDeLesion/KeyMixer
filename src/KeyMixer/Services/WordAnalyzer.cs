@@ -109,12 +109,9 @@ public class WordAnalyzer
         }
     }
 
-    /// <summary>Преобразует слово в другую раскладку с сохранением регистра первой буквы.</summary>
+    /// <summary>Преобразует слово в другую раскладку с сохранением регистра каждой буквы.</summary>
     public string ConvertWord(string word, string currentLang)
     {
-        string converted = LayoutConverter.Convert(word.ToLowerInvariant(), currentLang == "ru");
-        if (converted.Length > 0 && char.IsUpper(word[0]))
-            converted = char.ToUpperInvariant(converted[0]) + converted[1..];
-        return converted;
+        return LayoutConverter.Convert(word, currentLang == "ru");
     }
 }

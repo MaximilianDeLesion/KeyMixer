@@ -36,6 +36,9 @@ internal static class NativeMethods
     [DllImport("user32.dll", SetLastError = true)]
     public static extern uint SendInput(uint cInputs, ref INPUT pInputs, int cbSize);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern uint SendInput(uint cInputs, [In] INPUT[] pInputs, int cbSize);
+
     [StructLayout(LayoutKind.Sequential)]
     public struct INPUT
     {
@@ -94,6 +97,9 @@ internal static class NativeMethods
     public static extern short GetKeyState(int vk);
 
     [DllImport("user32.dll")]
+    public static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll")]
     public static extern bool GetKeyboardState(byte[] lpKeyState);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -114,19 +120,20 @@ internal static class NativeMethods
     public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
 
     // ---------- окна ----------
+    public const uint WM_NULL = 0x0000;
+    public const uint WM_INPUTLANGCHANGEREQUEST = 0x0050;
+
     [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
 
-    public const int WM_INPUTLANGCHANGEREQUEST = 0x0050;
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
-
-    [DllImport("user32.dll")]
-    public static extern uint GetClipboardSequenceNumber();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern uint RegisterWindowMessage(string lpString);
 
     [DllImport("user32.dll")]
     public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
@@ -191,19 +198,8 @@ internal static class NativeMethods
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     public static extern bool Shell_NotifyIcon(uint dwMessage, ref NOTIFYICONDATA lpData);
 
-    public const uint IMAGE_ICON = 1;
-    public const uint LR_LOADFROMFILE = 0x0002;
-    public const uint LR_DEFAULTSIZE = 0x0040;
-
     [DllImport("user32.dll")]
     public static extern IntPtr LoadIcon(IntPtr hInstance, IntPtr iconName);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    public static extern IntPtr LoadImage(IntPtr hInst, string name, uint type,
-        int cx, int cy, uint fuLoad);
-
-    [DllImport("user32.dll")]
-    public static extern bool DestroyIcon(IntPtr hIcon);
 
     // ---------- контекстное меню ----------
     public const uint MF_STRING = 0x00000000;

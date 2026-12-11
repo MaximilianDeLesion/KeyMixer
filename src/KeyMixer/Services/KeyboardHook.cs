@@ -99,17 +99,6 @@ public class KeyboardHook : IDisposable
             return;
         }
 
-        IntPtr hkl = _layout.GetForegroundKeyboardLayout();
-        string lang = LayoutManager.GetLanguageFromLayout(hkl);
-
-        // Определяем символ с учётом текущей раскладки активного окна.
-        byte[] state = new byte[256];
-        NativeMethods.GetKeyboardState(state);
-        var sb = new StringBuilder(4);
-        int res = NativeMethods.ToUnicodeEx((uint)vk, (uint)info.scanCode, state, sb, 4, 0, hkl);
-        if (res <= 0) return;
-        char ch = sb[0];
-
         // Системные сочетания с Ctrl/Alt не трогаем.
         bool ctrl = (NativeMethods.GetKeyState(0x11) & 0x8000) != 0;
         bool alt = (NativeMethods.GetKeyState(0x12) & 0x8000) != 0;
@@ -119,7 +108,23 @@ public class KeyboardHook : IDisposable
             return;
         }
 
-        if (char.IsLetter(ch))
+        IntPtr hkl = _layout.GetForegroundKeyboardLayout();
+        string lang = LayoutManager.GetLanguageFromLayout(hkl);
+
+        // В WH_KEYBOARD_LL GetKeyboardState не отражает Shift/CapsLock активного окна,
+        // поэтому заполняем состояние модификаторов вручную через GetKeyState.
+        byte[] state = new byte[256];
+        if ((NativeMethods.GetKeyState(0x10) & 0x8000) != 0) state[0x10] = 0x80;
+        if ((NativeMethods.GetKeyState(0xA0) & 0x8000) != 0) state[0xA0] = 0x80;
+        if ((NativeMethods.GetKeyState(0xA1) & 0x8000) != 0) state[0xA1] = 0x80;
+        if ((NativeMethods.GetKeyState(0x14) & 0x0001) != 0) state[0x14] = 0x01;
+
+        var sb = new StringBuilder(4);
+        int res = NativeMethods.ToUnicodeEx((uint)vk, (uint)info.scanCode, state, sb, 4, 0, hkl);
+        if (res <= 0) return;
+        char ch = sb[0];
+
+        if (char.IsLetter(ch) || (lang == "en" && LayoutConverter.IsEnKeyForRuLetter(ch)))
         {
             lock (_bufferLock) _buffer.Append(ch);
             return;
@@ -174,21 +179,35 @@ public class KeyboardHook : IDisposable
 
         if (!settings.AutoSwitchEnabled) { DebugLog.Write("hook: автосwitch выключен"); return; }
 
-        // 2. Анализ раскладки.
-        bool shouldSwitch = _analyzer.ShouldSwitch(word, lang);
-        DebugLog.Write($"hook: ShouldSwitch={shouldSwitch}");
-        if (shouldSwitch)
+        // 2. Анализ раскладки (сначала целиком, затем без завершающей пунктуации вроде "," или ".").
+        if (TrySwitchWord(word, "", lang)) return;
+
+        int end = word.Length;
+        while (end > 0 && WordDelimiters.Contains(word[end - 1]))
+            end--;
+        if (end > 0 && end < word.Length)
         {
-            string converted = _analyzer.ConvertWord(word, lang);
-            _layout.SendBackspace(word.Length);
-            _layout.ToggleLayout();
-            _layout.SendText(converted);
-            return;
+            string stem = word[..end];
+            string trailing = word[end..];
+            if (TrySwitchWord(stem, trailing, lang)) return;
         }
 
         // 3. Обучение: запоминаем незнакомое слово текущего языка.
         if (settings.LearnWords)
-            _analyzer.LearnWord(word, lang);
+            _analyzer.LearnWord(end > 0 ? word[..end] : word, lang);
+    }
+
+    private bool TrySwitchWord(string word, string trailing, string lang)
+    {
+        bool shouldSwitch = _analyzer.ShouldSwitch(word, lang);
+        DebugLog.Write($"hook: ShouldSwitch('{word}')={shouldSwitch}");
+        if (!shouldSwitch) return false;
+
+        string converted = _analyzer.ConvertWord(word, lang) + trailing;
+        _layout.SendBackspace(word.Length + trailing.Length);
+        _layout.ToggleLayout();
+        _layout.SendText(converted);
+        return true;
     }
 
     public void Dispose() => Stop();

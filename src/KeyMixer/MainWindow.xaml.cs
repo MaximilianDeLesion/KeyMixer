@@ -42,6 +42,7 @@ public partial class MainWindow : Window
 
         ManualHotkeyBox.Text = s.ManualSwitchHotkey;
         ClipboardHotkeyBox.Text = s.ClipboardHotkey;
+        SelectionHotkeyBox.Text = s.ConvertSelectionHotkey;
 
         ClipboardHistoryCheck.IsChecked = s.ClipboardHistoryEnabled;
         HistorySizeBox.Text = s.ClipboardHistorySize.ToString();
@@ -104,6 +105,7 @@ public partial class MainWindow : Window
             case Key.Down: name = "Down"; return true;
             case Key.Left: name = "Left"; return true;
             case Key.Right: name = "Right"; return true;
+            case Key.Pause: name = "Pause"; return true;
             default:
                 name = "";
                 return false;
@@ -248,6 +250,19 @@ public partial class MainWindow : Window
         HotkeyHintText.Text = "Горячая клавиша буфера обмена отключена. Нажмите «Назначить», чтобы задать новую.";
     }
 
+    private void SelectionHotkeyBind_Click(object sender, RoutedEventArgs e)
+    {
+        if (_captureButton == SelectionHotkeyBindBtn) { CancelCapture(); return; }
+        BeginCapture(SelectionHotkeyBox, SelectionHotkeyBindBtn);
+    }
+
+    private void SelectionHotkeyReset_Click(object sender, RoutedEventArgs e)
+    {
+        if (_captureBox == SelectionHotkeyBox) CancelCapture();
+        SelectionHotkeyBox.Text = "";
+        HotkeyHintText.Text = "Горячая клавиша конвертации выделенного текста отключена. Нажмите «Назначить», чтобы задать новую.";
+    }
+
     // ---------- кнопки ----------
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -265,6 +280,7 @@ public partial class MainWindow : Window
 
             ManualSwitchHotkey = ManualHotkeyBox.Text.Trim(),
             ClipboardHotkey = ClipboardHotkeyBox.Text.Trim(),
+            ConvertSelectionHotkey = SelectionHotkeyBox.Text.Trim(),
 
             AutoReplacements = _replacements
                 .Where(r => !string.IsNullOrWhiteSpace(r.From))
@@ -291,10 +307,20 @@ public partial class MainWindow : Window
                 "KeyMixer", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        if (!string.IsNullOrWhiteSpace(s.ManualSwitchHotkey) &&
-            s.ManualSwitchHotkey.Equals(s.ClipboardHotkey, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(s.ConvertSelectionHotkey) &&
+            !HotkeyParser.TryParse(s.ConvertSelectionHotkey, out _, out _))
         {
-            MessageBox.Show("Обе горячие клавиши одинаковые — назначьте разные сочетания.",
+            MessageBox.Show($"Некорректная горячая клавиша: «{s.ConvertSelectionHotkey}».\n" +
+                "Примеры: Ctrl+Shift+R, Pause, F9",
+                "KeyMixer", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        var nonEmptyHotkeys = new[] { s.ManualSwitchHotkey, s.ClipboardHotkey, s.ConvertSelectionHotkey }
+            .Where(h => !string.IsNullOrWhiteSpace(h))
+            .ToList();
+        if (nonEmptyHotkeys.Distinct(StringComparer.OrdinalIgnoreCase).Count() != nonEmptyHotkeys.Count)
+        {
+            MessageBox.Show("Назначены одинаковые горячие клавиши — выберите разные сочетания.",
                 "KeyMixer", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }

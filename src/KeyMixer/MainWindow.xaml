@@ -1,156 +1,136 @@
 <Window x:Class="KeyMixer.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="KeyMixer" Width="780" Height="650"
+        Title="KeyMixer — настройки"
+        Width="680" Height="560"
         WindowStartupLocation="CenterScreen"
-        MinWidth="680" MinHeight="570">
-    <Grid Margin="28,24">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-
-        <StackPanel Orientation="Horizontal" Margin="2,0,0,22">
-            <Image Source="Resources/KeyMixer.png" Width="44" Height="44"/>
-            <StackPanel Margin="13,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="KeyMixer" FontSize="24" FontWeight="SemiBold"/>
-                <TextBlock Text="Раскладка всегда под контролем" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
-            </StackPanel>
+        MinWidth="560" MinHeight="440">
+    <DockPanel Margin="8">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal"
+                    HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="Сохранить" Click="Save_Click" Width="110" IsDefault="True"/>
+            <Button Content="Свернуть в трей" Click="Minimize_Click" Width="130" Margin="8,0,0,0"/>
+            <Button Content="Выход" Click="Exit_Click" Width="90" Margin="8,0,0,0"/>
         </StackPanel>
 
-        <TabControl Grid.Row="1" Margin="0,0,0,16">
+        <TabControl>
             <!-- Основные -->
             <TabItem Header="Основные">
-                <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}"
-                        BorderThickness="1" CornerRadius="12" Padding="24" Margin="0,12,0,0">
-                    <StackPanel>
-                        <TextBlock Text="Поведение" FontSize="17" FontWeight="SemiBold"/>
-                        <TextBlock Text="Настройте KeyMixer под свой стиль работы." Foreground="{StaticResource MutedBrush}" Margin="0,5,0,12"/>
-                        <CheckBox x:Name="AutoSwitchCheck" Content="Автоматически исправлять слова в неверной раскладке"/>
-                        <CheckBox x:Name="RememberLayoutCheck" Content="Запоминать раскладку для каждого приложения"/>
-                        <CheckBox x:Name="LearnWordsCheck" Content="Обучаться новым словам"/>
-                        <CheckBox x:Name="AutoReplaceCheck" Content="Использовать правила автозамены"/>
-                        <Separator Margin="0,14" Background="{StaticResource BorderBrush}"/>
-                        <CheckBox x:Name="RunAtStartupCheck" Content="Запускать вместе с Windows"/>
-                        <Border Background="#F5F3FF" CornerRadius="8" Padding="13" Margin="0,14,0,0">
-                            <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" LineHeight="20"
-                                       Text="Один клик по значку в трее переключает раскладку. Двойной клик открывает настройки."/>
-                        </Border>
-                    </StackPanel>
-                </Border>
+                <StackPanel Margin="12">
+                    <CheckBox x:Name="AutoSwitchCheck" Margin="0,6"
+                              Content="Автоматически переключать раскладку клавиатуры"/>
+                    <CheckBox x:Name="RememberLayoutCheck" Margin="0,6"
+                              Content="Запоминать раскладку для каждого приложения"/>
+                    <CheckBox x:Name="LearnWordsCheck" Margin="0,6"
+                              Content="Обучаться новым словам (запоминать редкие слова)"/>
+                    <CheckBox x:Name="AutoReplaceCheck" Margin="0,6"
+                              Content="Включить автозамену по пользовательским правилам"/>
+                    <CheckBox x:Name="RunAtStartupCheck" Margin="0,6"
+                              Content="Запускать KeyMixer вместе с Windows"/>
+                    <TextBlock Margin="0,16,0,4" Foreground="Gray" TextWrapping="Wrap"
+                               Text="Левый клик по значку в трее — переключить раскладку. Двойной клик — открыть настройки. Правый клик — меню."/>
+                </StackPanel>
             </TabItem>
 
             <!-- Горячие клавиши -->
-            <TabItem Header="Клавиши">
-                <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}"
-                        BorderThickness="1" CornerRadius="12" Padding="24" Margin="0,12,0,0">
-                    <StackPanel>
-                        <TextBlock Text="Горячие клавиши" FontSize="17" FontWeight="SemiBold"/>
-                        <TextBlock Text="Действия всегда под рукой." Foreground="{StaticResource MutedBrush}" Margin="0,5,0,15"/>
-                        <TextBlock Text="Исправить выделенный текст или переключить раскладку" FontWeight="SemiBold"/>
-                        <Grid Margin="0,7,0,16">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="ManualHotkeyBox" IsReadOnly="True"/>
-                            <Button x:Name="ManualHotkeyBindBtn" Grid.Column="1" Content="Назначить" Margin="8,0,0,0" Click="ManualHotkeyBind_Click"/>
-                            <Button Grid.Column="2" Content="Сбросить" Margin="8,0,0,0" Click="ManualHotkeyReset_Click"/>
-                        </Grid>
-                        <TextBlock Text="Открыть историю буфера обмена" FontWeight="SemiBold"/>
-                        <Grid Margin="0,7,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="ClipboardHotkeyBox" IsReadOnly="True"/>
-                            <Button x:Name="ClipboardHotkeyBindBtn" Grid.Column="1" Content="Назначить" Margin="8,0,0,0" Click="ClipboardHotkeyBind_Click"/>
-                            <Button Grid.Column="2" Content="Сбросить" Margin="8,0,0,0" Click="ClipboardHotkeyReset_Click"/>
-                        </Grid>
-                        <TextBlock x:Name="HotkeyHintText" Margin="0,12,0,0" Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap"
-                                   Text="Нажмите «Назначить» и введите нужное сочетание клавиш."/>
-                        <TextBlock Margin="0,12,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" LineHeight="19"
-                                   Text="Esc отменяет назначение. Сочетание вроде Ctrl+Shift сохраняется после отпускания клавиш. Пустое поле отключает действие."/>
-                    </StackPanel>
-                </Border>
+            <TabItem Header="Горячие клавиши">
+                <StackPanel Margin="12">
+                    <TextBlock Text="Переключение раскладки:" Margin="0,6,0,2"/>
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="ManualHotkeyBox" IsReadOnly="True" Padding="4"
+                                 VerticalContentAlignment="Center"/>
+                        <Button x:Name="ManualHotkeyBindBtn" Grid.Column="1" Content="Назначить"
+                                Padding="12,4" Margin="8,0,0,0" Click="ManualHotkeyBind_Click"/>
+                        <Button Grid.Column="2" Content="Сбросить" Padding="12,4" Margin="8,0,0,0"
+                                Click="ManualHotkeyReset_Click"/>
+                    </Grid>
+
+                    <TextBlock Text="История буфера обмена:" Margin="0,10,0,2"/>
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="ClipboardHotkeyBox" IsReadOnly="True" Padding="4"
+                                 VerticalContentAlignment="Center"/>
+                        <Button x:Name="ClipboardHotkeyBindBtn" Grid.Column="1" Content="Назначить"
+                                Padding="12,4" Margin="8,0,0,0" Click="ClipboardHotkeyBind_Click"/>
+                        <Button Grid.Column="2" Content="Сбросить" Padding="12,4" Margin="8,0,0,0"
+                                Click="ClipboardHotkeyReset_Click"/>
+                    </Grid>
+
+                    <TextBlock Text="Конвертация выделенного текста:" Margin="0,10,0,2"/>
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="SelectionHotkeyBox" IsReadOnly="True" Padding="4"
+                                 VerticalContentAlignment="Center"/>
+                        <Button x:Name="SelectionHotkeyBindBtn" Grid.Column="1" Content="Назначить"
+                                Padding="12,4" Margin="8,0,0,0" Click="SelectionHotkeyBind_Click"/>
+                        <Button Grid.Column="2" Content="Сбросить" Padding="12,4" Margin="8,0,0,0"
+                                Click="SelectionHotkeyReset_Click"/>
+                    </Grid>
+
+                    <TextBlock x:Name="HotkeyHintText" Margin="0,8,0,0" Foreground="Gray" TextWrapping="Wrap"
+                               Text="Нажмите «Назначить» и введите нужное сочетание клавиш."/>
+
+                    <TextBlock Margin="0,16,0,0" Foreground="Gray" TextWrapping="Wrap"
+                               Text="Во время назначения: Esc — отмена. Сочетание из модификаторов (например Ctrl+Shift) запоминается, когда вы отпускаете клавиши. Пустое значение — горячая клавиша отключена. По нажатию клавиш буфера откроется окно с историей; выбранный текст вставится в активное окно."/>
+                </StackPanel>
             </TabItem>
 
             <!-- Буфер обмена -->
-            <TabItem Header="Буфер">
-                <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}"
-                        BorderThickness="1" CornerRadius="12" Padding="24" Margin="0,12,0,0">
-                    <StackPanel>
-                        <TextBlock Text="История буфера обмена" FontSize="17" FontWeight="SemiBold"/>
-                        <TextBlock Text="Возвращайтесь к недавно скопированному тексту." Foreground="{StaticResource MutedBrush}" Margin="0,5,0,12" TextWrapping="Wrap"/>
-                        <CheckBox x:Name="ClipboardHistoryCheck" Content="Сохранять историю скопированного текста"/>
-                        <Grid Margin="0,15,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="Размер истории" FontWeight="SemiBold"/>
-                                <TextBlock Text="От 1 до 100 записей" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0"/>
-                            </StackPanel>
-                            <TextBox x:Name="HistorySizeBox" Grid.Column="1" Width="76" Text="20" HorizontalContentAlignment="Center"/>
-                        </Grid>
-                        <Button Content="Очистить историю" Tag="Danger" Click="ClearHistory_Click" HorizontalAlignment="Left" Margin="0,20,0,0"/>
+            <TabItem Header="Буфер обмена">
+                <StackPanel Margin="12">
+                    <CheckBox x:Name="ClipboardHistoryCheck" Margin="0,6"
+                              Content="Вести историю буфера обмена"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,6">
+                        <TextBlock Text="Максимальное количество записей:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBox x:Name="HistorySizeBox" Width="60" Padding="4" Text="20"/>
                     </StackPanel>
-                </Border>
+                    <Button Content="Очистить историю" Click="ClearHistory_Click"
+                            HorizontalAlignment="Left" Margin="0,10,0,0" Padding="12,4"/>
+                </StackPanel>
             </TabItem>
 
             <!-- Автозамена -->
             <TabItem Header="Автозамена">
-                <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}"
-                        BorderThickness="1" CornerRadius="12" Padding="20" Margin="0,12,0,0">
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Text="Правила автозамены" FontSize="17" FontWeight="SemiBold" Margin="4,0,0,5"/>
-                        <TextBlock DockPanel.Dock="Top" Text="KeyMixer заменит сокращение сразу после ввода." Foreground="{StaticResource MutedBrush}" Margin="4,0,0,15"/>
-                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="4,14,0,0">
-                            <Button Content="+ Добавить правило" Tag="Primary" Click="AddReplacement_Click"/>
-                            <Button Content="Удалить выбранное" Click="RemoveReplacement_Click" Margin="8,0,0,0"/>
-                        </StackPanel>
-                        <DataGrid x:Name="ReplacementsGrid" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="Печатать" Binding="{Binding From}" Width="*"/>
-                                <DataGridTextColumn Header="Заменять на" Binding="{Binding To}" Width="*"/>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </DockPanel>
-                </Border>
+                <DockPanel Margin="12">
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="Добавить" Click="AddReplacement_Click" Padding="12,4"/>
+                        <Button Content="Удалить выбранное" Click="RemoveReplacement_Click"
+                                Padding="12,4" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <DataGrid x:Name="ReplacementsGrid" AutoGenerateColumns="False"
+                              CanUserAddRows="False" HeadersVisibility="Column">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Печатать" Binding="{Binding From}" Width="*"/>
+                            <DataGridTextColumn Header="Заменять на" Binding="{Binding To}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
             </TabItem>
 
             <!-- Словарь -->
             <TabItem Header="Словарь">
-                <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}"
-                        BorderThickness="1" CornerRadius="12" Padding="20" Margin="0,12,0,0">
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Text="Ваш словарь" FontSize="17" FontWeight="SemiBold" Margin="4,0,0,5"/>
-                        <TextBlock DockPanel.Dock="Top" Text="Эти слова не будут исправляться автоматически." Foreground="{StaticResource MutedBrush}" Margin="4,0,0,15"/>
-                        <Grid DockPanel.Dock="Bottom" Margin="4,14,0,0">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                <Button Content="Удалить выбранное" Click="RemoveLearned_Click"/>
-                                <Button Content="Очистить" Click="ClearLearned_Click" Margin="8,0,0,0"/>
-                            </StackPanel>
-                            <TextBlock x:Name="LearnedCountText" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{StaticResource MutedBrush}"/>
-                        </Grid>
-                        <ListBox x:Name="LearnedList"/>
-                    </DockPanel>
-                </Border>
+                <DockPanel Margin="12">
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="Удалить выбранное" Click="RemoveLearned_Click" Padding="12,4"/>
+                        <Button Content="Очистить" Click="ClearLearned_Click" Padding="12,4" Margin="8,0,0,0"/>
+                        <TextBlock x:Name="LearnedCountText" VerticalAlignment="Center" Margin="16,0,0,0" Foreground="Gray"/>
+                    </StackPanel>
+                    <ListBox x:Name="LearnedList"/>
+                </DockPanel>
             </TabItem>
         </TabControl>
-
-        <Grid Grid.Row="3">
-            <TextBlock Text="Изменения вступят в силу после сохранения" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="В трей" Click="Minimize_Click" Width="90"/>
-                <Button Content="Выход" Tag="Danger" Click="Exit_Click" Width="90" Margin="8,0,0,0"/>
-                <Button Content="Сохранить" Tag="Primary" Click="Save_Click" Width="120" IsDefault="True" Margin="18,0,0,0"/>
-            </StackPanel>
-        </Grid>
-    </Grid>
+    </DockPanel>
 </Window>
