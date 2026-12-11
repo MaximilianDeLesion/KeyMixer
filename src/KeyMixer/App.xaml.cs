@@ -246,12 +246,20 @@ public partial class App : Application
             try { Clipboard.Clear(); } catch { }
 
             _layoutManager.ReleaseModifiers();
-            await Task.Delay(40);
+            await Task.Delay(50);
 
             _layoutManager.SendCopy();
-            await Task.Delay(90);
 
-            string? selected = GetClipboardTextSafe();
+            // Ждём до 350 мс, пока целевое приложение запишет выделение в буфер обмена.
+            string? selected = null;
+            for (int i = 0; i < 14; i++)
+            {
+                await Task.Delay(25);
+                selected = GetClipboardTextSafe();
+                if (!string.IsNullOrEmpty(selected)) break;
+            }
+
+            DebugLog.Write($"convert-selection: copiedLen={selected?.Length ?? 0}");
             if (!string.IsNullOrEmpty(selected))
             {
                 string currentLang = LayoutManager.GetLanguageFromLayout(_layoutManager.GetForegroundKeyboardLayout());
@@ -262,7 +270,7 @@ public partial class App : Application
                 _layoutManager.SwitchToLanguage(toEn ? "en" : "ru");
                 _keyboardHook?.ResetBuffer();
 
-                await Task.Delay(120);
+                await Task.Delay(220);
             }
 
             if (previousText != null)

@@ -67,8 +67,8 @@ public class LayoutManager
         IntPtr target = GetOtherLayout(current);
         if (target == IntPtr.Zero) { DebugLog.Write($"toggle: нет другой раскладки (cur={GetLanguageFromLayout(current)})"); return; }
 
-        bool posted = NativeMethods.PostMessage(fg, NativeMethods.WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, target);
-        DebugLog.Write($"toggle: fg={fg} tid={tid} cur={GetLanguageFromLayout(current)} target={GetLanguageFromLayout(target)} posted={posted}");
+        ActivateLayoutInForeground(target);
+        DebugLog.Write($"toggle: fg={fg} tid={tid} cur={GetLanguageFromLayout(current)} target={GetLanguageFromLayout(target)}");
     }
 
     /// <summary>Переключает раскладку активного окна на указанный язык ("ru" или "en").</summary>
@@ -79,13 +79,49 @@ public class LayoutManager
             ActivateLayoutInForeground(target);
     }
 
-    /// <summary>Активирует конкретную раскладку в активном окне (для памяти раскладок по приложениям).</summary>
+    /// <summary>Активирует конкретную раскладку в активном окне.</summary>
     public void ActivateLayoutInForeground(IntPtr hkl)
     {
         if (hkl == IntPtr.Zero) return;
         IntPtr fg = NativeMethods.GetForegroundWindow();
         if (fg == IntPtr.Zero) return;
-        NativeMethods.PostMessage(fg, NativeMethods.WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl);
+
+        uint tid = NativeMethods.GetWindowThreadProcessId(fg, out _);
+        var gti = new NativeMethods.GUITHREADINFO { cbSize = Marshal.SizeOf<NativeMethods.GUITHREADINFO>() };
+        IntPtr targetHwnd = NativeMethods.GetGUIThreadInfo(tid, ref gti) && gti.hwndFocus != IntPtr.Zero
+            ? gti.hwndFocus
+            : fg;
+
+        NativeMethods.PostMessage(targetHwnd, NativeMethods.WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl);
+        if (targetHwnd != fg)
+            NativeMethods.PostMessage(fg, NativeMethods.WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl);
+
+        // Если окно (например, UWP/WinUI/Chromium) проигнорировало WM_INPUTLANGCHANGEREQUEST,
+        // переключаем через системное сочетание Win+Space (работает при 2 раскладках).
+        Thread.Sleep(25);
+        IntPtr now = NativeMethods.GetKeyboardLayout(tid);
+        if ((now.ToInt32() & 0xFFFF) != (hkl.ToInt32() & 0xFFFF))
+            SendWinSpace();
+    }
+
+    private void SendWinSpace()
+    {
+        IsInjecting = true;
+        try
+        {
+            var inputs = new[]
+            {
+                CreateVirtualKeyInput(0x5B, keyUp: false), // LWin down
+                CreateVirtualKeyInput(0x20, keyUp: false), // Space down
+                CreateVirtualKeyInput(0x20, keyUp: true),  // Space up
+                CreateVirtualKeyInput(0x5B, keyUp: true),  // LWin up
+            };
+            NativeMethods.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<NativeMethods.INPUT>());
+        }
+        finally
+        {
+            IsInjecting = false;
+        }
     }
 
     private IntPtr GetOtherLayout(IntPtr current)
@@ -222,7 +258,9 @@ public class LayoutManager
             ki = new NativeMethods.KEYBDINPUT
             {
                 wVk = vk,
-                dwFlags = keyUp ? NativeMethods.KEYEVENTF_KEYUP : 0
+                wScan = (ushort)NativeMethods.MapVirtualKey(vk, 0),
+                dwFlags = (keyUp ? NativeMethods.KEYEVENTF_KEYUP : 0) |
+                          (vk is 0x5B or 0x5C ? NativeMethods.KEYEVENTF_EXTENDEDKEY : 0)
             }
         }
     };
