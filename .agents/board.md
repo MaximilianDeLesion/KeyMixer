@@ -7,7 +7,7 @@
 | task-03 | NumberToWordsConverter (числа прописью) | `task/task-03` | `qwen-local-worker` | `RED_READY` | 🔴 | Чистое ядро |
 | task-04 | AutoReplaceEngine (сниппеты и макросы) | `task/task-04` | `qwen-local-worker` | `RED_READY` | 🔴 | Чистое ядро |
 | task-05 | TypoFixer и WordBuffer | `task/task-05` | `qwen-local-worker` | `RED_READY` | 🔴 | Чистое ядро |
-| task-06 | LayoutDetector (n-граммы + словарь + правила) | `task/task-06` | `subagent:sonnet` | `RED_READY` | 🔴 | Гибридный детектор |
+| task-06 | LayoutDetector (n-граммы + словарь + правила) | `task/task-06` | `subagent:sonnet` | `MERGED` | 🟢 | Гибридный детектор |
 | task-07 | DiaryService (AES-GCM) и ClipboardHistoryManager | `task/task-07` | `qwen-local-worker` | `RED_READY` | 🔴 | Зависит от task-01 |
 | task-08 | KeyMixerEngine (главный пайплайн) | `task/task-08` | `subagent:sonnet` | `TODO` | 🔴 | Интеграция ядра |
 | task-09 | Win32-слой (хук, SendInput, HKL, пароли, буфер) | `task/task-09` | `subagent:sonnet` | `TODO` | 🔴 | `net8.0-windows` |
