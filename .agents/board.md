@@ -13,6 +13,6 @@
 | task-09 | Win32-слой (хук, SendInput, HKL, пароли, буфер) | `task/task-09` | `subagent:sonnet` | `MERGED` | 🟢 | `net8.0-windows` |
 | task-10 | HotkeyManager, Autostart, Sound, PerWindowTracker | `task/task-10` | `qwen-local-worker` | `MERGED` | 🟢 | Системные сервисы |
 | task-11 | WPF-каркас, TrayIconService, FloatingIndicator | `task/task-11` | `subagent:sonnet` | `MERGED` | 🟢 | UI трея |
-| task-12 | WPF-окна (Settings, Clipboard, Diary) + E2E | `task/task-12` | `subagent:sonnet` | `TODO` | 🔴 | Финальная сборка |
+| task-12 | WPF-окна (Settings, Clipboard, Diary) + E2E | `task/task-12` | `subagent:sonnet` | `MERGED` | 🟢 | Финальная сборка |
 
 Статусы: `TODO` → `RED_READY` → `IN_PROGRESS` → `GREEN_REVIEW` → `MERGED` / `BLOCKED`.
