@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+.agents/tmp/
+TestResults/
+publish/
