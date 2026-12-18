@@ -1,0 +1,147 @@
+using KeyMixer.Core.Clipboard;
+using KeyMixer.Core.Diary;
+using KeyMixer.Core.Engine;
+using KeyMixer.Core.Interfaces;
+using KeyMixer.Core.Models;
+using Xunit;
+
+namespace KeyMixer.Tests.Engine;
+
+public sealed class KeyMixerEngineTests
+{
+    private sealed class FakeKeyboardHook : IKeyboardHook
+    {
+        public event EventHandler<KeyPressEvent>? KeyPressed;
+        public event EventHandler? MouseClicked;
+        public bool SuppressCurrentKey { get; set; }
+        public void Start() { }
+        public void Stop() { }
+        public void Dispose() { }
+        public void RaiseKey(KeyPressEvent e) => KeyPressed?.Invoke(this, e);
+        public void RaiseMouse() => MouseClicked?.Invoke(this, EventArgs.Empty);
+    }
+
+    private sealed class FakeInputSimulator : IInputSimulator
+    {
+        public List<string> Actions { get; } = [];
+        public void SendBackspaces(int count) => Actions.Add($"BS:{count}");
+        public void SendText(string text) => Actions.Add($"TXT:{text}");
+        public void SendKey(int vk, KeyModifiers mods = KeyModifiers.None) => Actions.Add($"KEY:{mods}+{vk:X2}");
+        public void SendLeftArrows(int count) => Actions.Add($"LEFT:{count}");
+        public void SwitchLayout(nint hwnd, KeyboardLayout target) => Actions.Add($"LAYOUT:{target}");
+        public void SetCapsLock(bool enabled) => Actions.Add($"CAPS:{enabled}");
+    }
+
+    private sealed class FakeWindowContextProvider : IWindowContextProvider
+    {
+        public WindowContext Context { get; set; } = new(1, "notepad.exe", "Untitled", false, KeyboardLayout.En);
+        public WindowContext GetActiveWindowContext() => Context;
+        public (int X, int Y)? GetCaretOrCursorScreenPosition() => (100, 100);
+    }
+
+    private sealed class FakeClipboardService : IClipboardService
+    {
+        public event EventHandler<string>? ClipboardTextChanged;
+        public string? CurrentText { get; set; }
+        public void StartMonitoring() { }
+        public void StopMonitoring() { }
+        public string? GetText() => CurrentText;
+        public void SetText(string text)
+        {
+            CurrentText = text;
+            ClipboardTextChanged?.Invoke(this, text);
+        }
+        public object? BackupData() => CurrentText;
+        public void RestoreData(object? backup) => CurrentText = backup as string;
+        public void Dispose() { }
+    }
+
+    private sealed class FakeSoundService : ISoundService
+    {
+        public List<SoundEventType> Played { get; } = [];
+        public void Play(SoundEventType eventType) => Played.Add(eventType);
+    }
+
+    private static KeyPressEvent CharKey(char ch, KeyModifiers mods = KeyModifiers.None, int vk = 0) =>
+        new(vk == 0 ? char.ToUpperInvariant(ch) : vk, ch, mods, true, false, false, DateTime.UtcNow);
+
+    [Fact]
+    public void TypingWrongLayoutAndSpace_AutoSwitchesWord()
+    {
+        var config = new AppConfig();
+        var hook = new FakeKeyboardHook();
+        var sim = new FakeInputSimulator();
+        var ctx = new FakeWindowContextProvider();
+        var clip = new FakeClipboardService();
+        var sound = new FakeSoundService();
+        using var engine = new KeyMixerEngine(config, hook, sim, ctx, clip, sound);
+
+        foreach (var c in "ghbdtn")
+            engine.HandleKeyPress(CharKey(c));
+        engine.HandleKeyPress(CharKey(' ', vk: 0x20));
+
+        Assert.Contains("BS:6", sim.Actions);
+        Assert.Contains("LAYOUT:Ru", sim.Actions);
+        Assert.Contains(sim.Actions, a => a.StartsWith("TXT:привет"));
+        Assert.Contains(SoundEventType.AutoSwitch, sound.Played);
+    }
+
+    [Fact]
+    public void PauseAfterAutoSwitch_UndoesAndSecondUndoLearnsRule()
+    {
+        var config = new AppConfig { AutoLearnUndoThreshold = 2 };
+        var hook = new FakeKeyboardHook();
+        var sim = new FakeInputSimulator();
+        var ctx = new FakeWindowContextProvider();
+        var clip = new FakeClipboardService();
+        var sound = new FakeSoundService();
+        using var engine = new KeyMixerEngine(config, hook, sim, ctx, clip, sound);
+
+        foreach (var c in "ghbdtn")
+            engine.HandleKeyPress(CharKey(c));
+        engine.HandleKeyPress(CharKey(' ', vk: 0x20));
+
+        engine.ExecuteAction(HotkeyAction.ConvertLastWordOrUndo);
+        Assert.Contains(sim.Actions, a => a.StartsWith("TXT:ghbdtn"));
+        Assert.DoesNotContain(config.SwitchRules, r => r.Pattern.Equals("ghbdtn", StringComparison.OrdinalIgnoreCase));
+
+        sim.Actions.Clear();
+        ctx.Context = ctx.Context with { CurrentLayout = KeyboardLayout.En };
+        foreach (var c in "ghbdtn")
+            engine.HandleKeyPress(CharKey(c));
+        engine.HandleKeyPress(CharKey(' ', vk: 0x20));
+        engine.ExecuteAction(HotkeyAction.ConvertLastWordOrUndo);
+
+        Assert.Contains(config.SwitchRules, r =>
+            r.Pattern.Equals("ghbdtn", StringComparison.OrdinalIgnoreCase) &&
+            r.Mode == SwitchRuleMode.NeverSwitch);
+    }
+
+    [Fact]
+    public void ExcludedProcessAndPasswordField_DoNotSwitchOrLogDiary()
+    {
+        var config = new AppConfig { DiaryEnabled = true };
+        var hook = new FakeKeyboardHook();
+        var sim = new FakeInputSimulator();
+        var ctx = new FakeWindowContextProvider
+        {
+            Context = new(2, "keepass.exe", "Vault", false, KeyboardLayout.En)
+        };
+        var clip = new FakeClipboardService();
+        var sound = new FakeSoundService();
+        using var engine = new KeyMixerEngine(config, hook, sim, ctx, clip, sound);
+
+        foreach (var c in "ghbdtn")
+            engine.HandleKeyPress(CharKey(c));
+        engine.HandleKeyPress(CharKey(' ', vk: 0x20));
+        Assert.Empty(sim.Actions);
+        Assert.Empty(engine.Diary.Search());
+
+        ctx.Context = new(3, "chrome.exe", "Login", IsPasswordField: true, KeyboardLayout.En);
+        foreach (var c in "ghbdtn")
+            engine.HandleKeyPress(CharKey(c));
+        engine.HandleKeyPress(CharKey(' ', vk: 0x20));
+        Assert.Empty(sim.Actions);
+        Assert.Empty(engine.Diary.Search());
+    }
+}
