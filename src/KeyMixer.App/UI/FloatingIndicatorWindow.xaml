@@ -1,0 +1,30 @@
+<Window x:Class="KeyMixer.App.UI.FloatingIndicatorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="KeyMixer Indicator"
+        Width="44"
+        Height="24"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Focusable="False"
+        IsHitTestVisible="False"
+        ResizeMode="NoResize"
+        Opacity="0.88">
+    <Border x:Name="BadgeBorder"
+            CornerRadius="5"
+            Background="#FF1E6FD9"
+            Padding="4,1">
+        <TextBlock x:Name="BadgeTextBlock"
+                   Text="??"
+                   Foreground="White"
+                   FontFamily="Segoe UI"
+                   FontSize="12"
+                   FontWeight="Bold"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center" />
+    </Border>
+</Window>
