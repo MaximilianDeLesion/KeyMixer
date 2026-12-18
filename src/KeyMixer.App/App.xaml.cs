@@ -33,6 +33,9 @@ public partial class App : System.Windows.Application
     private KeyMixerEngine? _engine;
     private TrayIconService? _trayIconService;
     private FloatingIndicatorWindow? _floatingIndicatorWindow;
+    private SettingsWindow? _settingsWindow;
+    private ClipboardHistoryWindow? _clipboardHistoryWindow;
+    private DiaryWindow? _diaryWindow;
     private DispatcherTimer? _indicatorTimer;
 
     private KeyboardLayout _currentLayout = KeyboardLayout.Unknown;
@@ -119,6 +122,15 @@ public partial class App : System.Windows.Application
             _trayIconService = null;
         }
 
+        _settingsWindow?.Close();
+        _settingsWindow = null;
+
+        _clipboardHistoryWindow?.Close();
+        _clipboardHistoryWindow = null;
+
+        _diaryWindow?.Close();
+        _diaryWindow = null;
+
         _floatingIndicatorWindow?.Close();
         _floatingIndicatorWindow = null;
 
@@ -144,14 +156,101 @@ public partial class App : System.Windows.Application
 
     protected virtual void OpenSettingsWindow()
     {
+        if (_config is null || _configStore is null || _autostartService is null)
+        {
+            return;
+        }
+
+        if (_settingsWindow is not null)
+        {
+            if (_settingsWindow.WindowState == WindowState.Minimized)
+            {
+                _settingsWindow.WindowState = WindowState.Normal;
+            }
+            _settingsWindow.Show();
+            _settingsWindow.Activate();
+            return;
+        }
+
+        _settingsWindow = new SettingsWindow(
+            _config,
+            _configStore,
+            _autostartService,
+            onSaved: RefreshIndicatorAndTray);
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
     }
 
     protected virtual void OpenClipboardHistoryWindow()
     {
+        if (_engine is null)
+        {
+            return;
+        }
+
+        if (_clipboardHistoryWindow is not null)
+        {
+            _clipboardHistoryWindow.RefreshList();
+            if (_clipboardHistoryWindow.WindowState == WindowState.Minimized)
+            {
+                _clipboardHistoryWindow.WindowState = WindowState.Normal;
+            }
+            _clipboardHistoryWindow.Show();
+            _clipboardHistoryWindow.Activate();
+            return;
+        }
+
+        _clipboardHistoryWindow = new ClipboardHistoryWindow(
+            _engine.ClipboardHistory,
+            PasteTextFromHistory);
+        _clipboardHistoryWindow.Closed += (_, _) => _clipboardHistoryWindow = null;
+        _clipboardHistoryWindow.Show();
+        _clipboardHistoryWindow.Activate();
     }
 
     protected virtual void OpenDiaryWindow()
     {
+        if (_diaryService is null)
+        {
+            return;
+        }
+
+        if (_diaryWindow is not null)
+        {
+            if (_diaryWindow.WindowState == WindowState.Minimized)
+            {
+                _diaryWindow.WindowState = WindowState.Normal;
+            }
+            _diaryWindow.Show();
+            _diaryWindow.Activate();
+            return;
+        }
+
+        _diaryWindow = new DiaryWindow(_diaryService);
+        _diaryWindow.Closed += (_, _) => _diaryWindow = null;
+        _diaryWindow.Show();
+        _diaryWindow.Activate();
+    }
+
+    private void PasteTextFromHistory(string text)
+    {
+        if (_engine is null || _clipboardService is null || _inputSimulator is null)
+        {
+            return;
+        }
+
+        const int VirtualKeyV = 0x56;
+        _engine.ClipboardHistory.BeginInternalOperation();
+        try
+        {
+            _clipboardService.SetText(text);
+            _inputSimulator.SendKey(VirtualKeyV, KeyModifiers.Control);
+        }
+        finally
+        {
+            _engine.ClipboardHistory.EndInternalOperation();
+        }
     }
 
     private void SubscribeEvents()
