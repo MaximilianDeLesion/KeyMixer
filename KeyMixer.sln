@@ -1,0 +1,50 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{83A1E3F4-85A1-4BF8-B9D4-62AAF1BFA8B3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KeyMixer.Core", "src\KeyMixer.Core\KeyMixer.Core.csproj", "{2ABEDED8-46C5-464B-9EE6-A3E88E5A9F69}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KeyMixer.Windows", "src\KeyMixer.Windows\KeyMixer.Windows.csproj", "{3FF2F803-0FD2-4A02-B991-C767E61E10DD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KeyMixer.App", "src\KeyMixer.App\KeyMixer.App.csproj", "{08FC5D08-9BEA-4730-BFA2-C9A55E88E0A2}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{F577D818-3279-4BCF-B182-C396FBB748C7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KeyMixer.Tests", "tests\KeyMixer.Tests\KeyMixer.Tests.csproj", "{75146987-AA34-4FC7-B149-F9D22FAD6E27}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{2ABEDED8-46C5-464B-9EE6-A3E88E5A9F69}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2ABEDED8-46C5-464B-9EE6-A3E88E5A9F69}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2ABEDED8-46C5-464B-9EE6-A3E88E5A9F69}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2ABEDED8-46C5-464B-9EE6-A3E88E5A9F69}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3FF2F803-0FD2-4A02-B991-C767E61E10DD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3FF2F803-0FD2-4A02-B991-C767E61E10DD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3FF2F803-0FD2-4A02-B991-C767E61E10DD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3FF2F803-0FD2-4A02-B991-C767E61E10DD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{08FC5D08-9BEA-4730-BFA2-C9A55E88E0A2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{08FC5D08-9BEA-4730-BFA2-C9A55E88E0A2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{08FC5D08-9BEA-4730-BFA2-C9A55E88E0A2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{08FC5D08-9BEA-4730-BFA2-C9A55E88E0A2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{75146987-AA34-4FC7-B149-F9D22FAD6E27}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{75146987-AA34-4FC7-B149-F9D22FAD6E27}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{75146987-AA34-4FC7-B149-F9D22FAD6E27}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{75146987-AA34-4FC7-B149-F9D22FAD6E27}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{2ABEDED8-46C5-464B-9EE6-A3E88E5A9F69} = {83A1E3F4-85A1-4BF8-B9D4-62AAF1BFA8B3}
+		{3FF2F803-0FD2-4A02-B991-C767E61E10DD} = {83A1E3F4-85A1-4BF8-B9D4-62AAF1BFA8B3}
+		{08FC5D08-9BEA-4730-BFA2-C9A55E88E0A2} = {83A1E3F4-85A1-4BF8-B9D4-62AAF1BFA8B3}
+		{75146987-AA34-4FC7-B149-F9D22FAD6E27} = {F577D818-3279-4BCF-B182-C396FBB748C7}
+	EndGlobalSection
+EndGlobal

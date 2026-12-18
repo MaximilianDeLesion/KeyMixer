@@ -2,7 +2,7 @@
 
 | ID | Задача | Ветка / Worktree | Исполнитель | Статус | Тесты | Примечание |
 |---|---|---|---|---|---|---|
-| task-01 | Каркас solution, модели, интерфейсы, конфиг | `task/task-01` | `subagent:hydrogen` | `TODO` | 🔴 | Фундамент |
+| task-01 | Каркас solution, модели, интерфейсы, конфиг | `task/task-01` | `subagent:hydrogen` | `MERGED` | 🟢 | Фундамент |
 | task-02 | LayoutMapper, CaseConverter, Transliterator | `task/task-02` | `qwen-local-worker` | `TODO` | 🔴 | Чистое ядро |
 | task-03 | NumberToWordsConverter (числа прописью) | `task/task-03` | `qwen-local-worker` | `TODO` | 🔴 | Чистое ядро |
 | task-04 | AutoReplaceEngine (сниппеты и макросы) | `task/task-04` | `qwen-local-worker` | `TODO` | 🔴 | Чистое ядро |
