@@ -74,7 +74,10 @@ public partial class App : System.Windows.Application
             _windowContextProvider,
             _clipboardService,
             _soundService,
-            diaryService: _diaryService);
+            diaryService: _diaryService,
+            hotkeyActionDispatcher: action => _ = Task.Run(() => { try { action(); } catch { } }),
+            clipboardCopyTimeoutMs: 300,
+            clipboardPasteDelayMs: 120);
 
         _trayIconService = new TrayIconService();
         _floatingIndicatorWindow = new FloatingIndicatorWindow();

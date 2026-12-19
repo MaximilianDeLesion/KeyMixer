@@ -23,6 +23,9 @@ public sealed class KeyMixerEngine : IDisposable
     private readonly TypoFixer _typoFixer;
     private readonly ClipboardHistoryManager _clipboardHistory;
     private readonly DiaryService _diaryService;
+    private readonly Action<Action> _hotkeyActionDispatcher;
+    private readonly int _clipboardCopyTimeoutMs;
+    private readonly int _clipboardPasteDelayMs;
     private readonly WordBuffer _wordBuffer = new();
     private readonly Dictionary<string, int> _undoCounts = new(StringComparer.OrdinalIgnoreCase);
 
@@ -46,7 +49,10 @@ public sealed class KeyMixerEngine : IDisposable
         AutoReplaceEngine? autoReplaceEngine = null,
         TypoFixer? typoFixer = null,
         ClipboardHistoryManager? clipboardHistory = null,
-        DiaryService? diaryService = null)
+        DiaryService? diaryService = null,
+        Action<Action>? hotkeyActionDispatcher = null,
+        int clipboardCopyTimeoutMs = 0,
+        int clipboardPasteDelayMs = 0)
     {
         Config = config ?? throw new ArgumentNullException(nameof(config));
         _keyboardHook = keyboardHook ?? throw new ArgumentNullException(nameof(keyboardHook));
@@ -59,6 +65,9 @@ public sealed class KeyMixerEngine : IDisposable
         _typoFixer = typoFixer ?? new TypoFixer();
         _clipboardHistory = clipboardHistory ?? new ClipboardHistoryManager(Math.Max(1, config.ClipboardHistoryLimit));
         _diaryService = diaryService ?? new DiaryService();
+        _hotkeyActionDispatcher = hotkeyActionDispatcher ?? (action => action());
+        _clipboardCopyTimeoutMs = Math.Max(0, clipboardCopyTimeoutMs);
+        _clipboardPasteDelayMs = Math.Max(0, clipboardPasteDelayMs);
     }
 
     public AppConfig Config { get; }
@@ -135,7 +144,24 @@ public sealed class KeyMixerEngine : IDisposable
         var ctx = _windowContextProvider.GetActiveWindowContext();
         var exclusion = FindMatchingExclusion(ctx);
         var excludedAutoSwitch = exclusion?.DisableAutoSwitch ?? false;
+        var excludedHotkeys = exclusion?.DisableHotkeys ?? false;
         var excludedDiary = exclusion?.DisableDiary ?? false;
+
+        var matchedAction = MatchHotkey(keyEvent);
+        if (matchedAction is { } action)
+        {
+            var isGlobalAction = action is HotkeyAction.ToggleAutoSwitch
+                or HotkeyAction.OpenClipboardHistory
+                or HotkeyAction.OpenDiary
+                or HotkeyAction.ManualSwitchLayout;
+
+            if (isGlobalAction || !excludedHotkeys)
+            {
+                _keyboardHook.SuppressCurrentKey = true;
+                _hotkeyActionDispatcher(() => ExecuteAction(action));
+                return;
+            }
+        }
 
         if (keyEvent.VirtualKeyCode == VirtualKeyBackspace)
         {
@@ -523,7 +549,23 @@ public sealed class KeyMixerEngine : IDisposable
         var backup = _clipboardService.BackupData();
         try
         {
+            uint seqBefore = _clipboardService.GetSequenceNumber();
             _inputSimulator.SendKey(VirtualKeyC, KeyModifiers.Control);
+
+            if (_clipboardCopyTimeoutMs > 0)
+            {
+                long deadline = Environment.TickCount64 + _clipboardCopyTimeoutMs;
+                while (_clipboardService.GetSequenceNumber() == seqBefore && Environment.TickCount64 < deadline)
+                {
+                    Thread.Sleep(15);
+                }
+
+                if (seqBefore != 0 && _clipboardService.GetSequenceNumber() == seqBefore)
+                {
+                    return;
+                }
+            }
+
             var selected = _clipboardService.GetText();
             if (string.IsNullOrEmpty(selected))
             {
@@ -535,13 +577,37 @@ public sealed class KeyMixerEngine : IDisposable
             {
                 _clipboardService.SetText(transformed);
                 _inputSimulator.SendKey(VirtualKeyV, KeyModifiers.Control);
+                if (_clipboardPasteDelayMs > 0)
+                {
+                    Thread.Sleep(_clipboardPasteDelayMs);
+                }
             }
         }
         finally
         {
             _clipboardService.RestoreData(backup);
+            if (_clipboardPasteDelayMs > 0)
+            {
+                Thread.Sleep(30);
+            }
+
             _clipboardHistory.EndInternalOperation();
         }
+    }
+
+    private HotkeyAction? MatchHotkey(KeyPressEvent keyEvent)
+    {
+        foreach (var binding in Config.Hotkeys)
+        {
+            if (binding.Enabled &&
+                binding.VirtualKeyCode == keyEvent.VirtualKeyCode &&
+                binding.Modifiers == keyEvent.Modifiers)
+            {
+                return binding.Action;
+            }
+        }
+
+        return null;
     }
 
     private AppExclusionRule? FindMatchingExclusion(WindowContext ctx)
@@ -598,6 +664,31 @@ public sealed class KeyMixerEngine : IDisposable
 
     private static KeyboardLayout InferOppositeLayout(string text, KeyboardLayout currentLayout)
     {
+        int enCount = 0;
+        int ruCount = 0;
+
+        foreach (var ch in text)
+        {
+            if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z'))
+            {
+                enCount++;
+            }
+            else if ((ch >= 'а' && ch <= 'я') || (ch >= 'А' && ch <= 'Я') || ch is 'ё' or 'Ё')
+            {
+                ruCount++;
+            }
+        }
+
+        if (enCount > ruCount)
+        {
+            return KeyboardLayout.Ru;
+        }
+
+        if (ruCount > enCount)
+        {
+            return KeyboardLayout.En;
+        }
+
         if (currentLayout is KeyboardLayout.En or KeyboardLayout.Ru)
         {
             return GetOppositeLayout(currentLayout);

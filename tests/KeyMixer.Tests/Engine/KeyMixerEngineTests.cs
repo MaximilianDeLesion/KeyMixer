@@ -43,12 +43,14 @@ public sealed class KeyMixerEngineTests
     {
         public event EventHandler<string>? ClipboardTextChanged;
         public string? CurrentText { get; set; }
+        public List<string> SetTextHistory { get; } = [];
         public void StartMonitoring() { }
         public void StopMonitoring() { }
         public string? GetText() => CurrentText;
         public void SetText(string text)
         {
             CurrentText = text;
+            SetTextHistory.Add(text);
             ClipboardTextChanged?.Invoke(this, text);
         }
         public object? BackupData() => CurrentText;
@@ -143,5 +145,100 @@ public sealed class KeyMixerEngineTests
         engine.HandleKeyPress(CharKey(' ', vk: 0x20));
         Assert.Empty(sim.Actions);
         Assert.Empty(engine.Diary.Search());
+    }
+
+    [Fact]
+    public void HotkeyPress_ConvertSelection_SuppressesKeyAndConvertsSelectedText()
+    {
+        var config = new AppConfig();
+        var convertBinding = config.Hotkeys.First(h => h.Action == HotkeyAction.ConvertSelection);
+        convertBinding.Modifiers = KeyModifiers.Shift | KeyModifiers.Control;
+        convertBinding.VirtualKeyCode = 0x20;
+        convertBinding.Enabled = true;
+
+        var hook = new FakeKeyboardHook();
+        var sim = new FakeInputSimulator();
+        var ctx = new FakeWindowContextProvider
+        {
+            Context = new(1, "notepad.exe", "Untitled", false, KeyboardLayout.Ru)
+        };
+        var clip = new FakeClipboardService { CurrentText = "ghbdtn" };
+        var sound = new FakeSoundService();
+        using var engine = new KeyMixerEngine(config, hook, sim, ctx, clip, sound);
+        engine.Start();
+
+        hook.RaiseKey(new KeyPressEvent(0x20, null, KeyModifiers.Shift | KeyModifiers.Control, true, false, false, DateTime.UtcNow));
+
+        Assert.True(hook.SuppressCurrentKey);
+        Assert.Contains("KEY:Control+43", sim.Actions);
+        Assert.Contains("KEY:Control+56", sim.Actions);
+        Assert.Contains("LAYOUT:Ru", sim.Actions);
+        Assert.Contains("привет", clip.SetTextHistory);
+        Assert.Equal("ghbdtn", clip.CurrentText);
+        Assert.Contains(SoundEventType.ManualConvert, sound.Played);
+    }
+
+    [Fact]
+    public void ConvertSelection_InfersTargetLayoutFromSelectedTextBeforeWindowLayout()
+    {
+        var config = new AppConfig();
+        var hook = new FakeKeyboardHook();
+        var sim = new FakeInputSimulator();
+        var ctx = new FakeWindowContextProvider
+        {
+            Context = new(1, "notepad.exe", "Untitled", false, KeyboardLayout.Ru)
+        };
+        var clip = new FakeClipboardService { CurrentText = "ghbdtn" };
+        var sound = new FakeSoundService();
+        using var engine = new KeyMixerEngine(config, hook, sim, ctx, clip, sound);
+
+        engine.ExecuteAction(HotkeyAction.ConvertSelection);
+        Assert.Contains("привет", clip.SetTextHistory);
+        Assert.Contains("LAYOUT:Ru", sim.Actions);
+
+        sim.Actions.Clear();
+        clip.SetTextHistory.Clear();
+        ctx.Context = ctx.Context with { CurrentLayout = KeyboardLayout.En };
+        clip.CurrentText = "привет";
+
+        engine.ExecuteAction(HotkeyAction.ConvertSelection);
+        Assert.Contains("ghbdtn", clip.SetTextHistory);
+        Assert.Contains("LAYOUT:En", sim.Actions);
+    }
+
+    [Fact]
+    public void HotkeyPress_DisabledOrExcluded_DoesNotTriggerConvertSelection()
+    {
+        var config = new AppConfig();
+        var convertBinding = config.Hotkeys.First(h => h.Action == HotkeyAction.ConvertSelection);
+        convertBinding.Modifiers = KeyModifiers.Shift | KeyModifiers.Control;
+        convertBinding.VirtualKeyCode = 0x20;
+        convertBinding.Enabled = false;
+
+        var hook = new FakeKeyboardHook();
+        var sim = new FakeInputSimulator();
+        var ctx = new FakeWindowContextProvider
+        {
+            Context = new(1, "notepad.exe", "Untitled", false, KeyboardLayout.En)
+        };
+        var clip = new FakeClipboardService { CurrentText = "ghbdtn" };
+        var sound = new FakeSoundService();
+        using var engine = new KeyMixerEngine(config, hook, sim, ctx, clip, sound);
+        engine.Start();
+
+        hook.RaiseKey(new KeyPressEvent(0x20, null, KeyModifiers.Shift | KeyModifiers.Control, true, false, false, DateTime.UtcNow));
+        Assert.False(hook.SuppressCurrentKey);
+        Assert.Empty(sim.Actions);
+
+        convertBinding.Enabled = true;
+        config.AppExclusions.Add(new AppExclusionRule
+        {
+            ProcessName = "notepad.exe",
+            DisableHotkeys = true
+        });
+
+        hook.RaiseKey(new KeyPressEvent(0x20, null, KeyModifiers.Shift | KeyModifiers.Control, true, false, false, DateTime.UtcNow));
+        Assert.False(hook.SuppressCurrentKey);
+        Assert.Empty(sim.Actions);
     }
 }

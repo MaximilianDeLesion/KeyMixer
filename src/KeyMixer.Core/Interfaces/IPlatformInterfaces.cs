@@ -34,6 +34,7 @@ public interface IClipboardService : IDisposable
     void StopMonitoring();
     string? GetText();
     void SetText(string text);
+    uint GetSequenceNumber() => 0;
     object? BackupData();
     void RestoreData(object? backup);
 }

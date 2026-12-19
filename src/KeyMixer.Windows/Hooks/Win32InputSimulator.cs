@@ -68,8 +68,17 @@ public sealed class Win32InputSimulator : IInputSimulator
 
     public void SendKey(int virtualKeyCode, KeyModifiers modifiers = KeyModifiers.None)
     {
-        var inputs = new List<User32.INPUT>(10);
+        var inputs = new List<User32.INPUT>(18);
         var pressedModifiers = new List<int>(4);
+
+        AddReleaseIfPhysicallyDown(inputs, modifiers, KeyModifiers.Shift,
+            Win32Constants.VK_LSHIFT, Win32Constants.VK_RSHIFT, Win32Constants.VK_SHIFT);
+        AddReleaseIfPhysicallyDown(inputs, modifiers, KeyModifiers.Alt,
+            Win32Constants.VK_LMENU, Win32Constants.VK_RMENU, Win32Constants.VK_MENU);
+        AddReleaseIfPhysicallyDown(inputs, modifiers, KeyModifiers.Win,
+            Win32Constants.VK_LWIN, Win32Constants.VK_RWIN);
+        AddReleaseIfPhysicallyDown(inputs, modifiers, KeyModifiers.Control,
+            Win32Constants.VK_LCONTROL, Win32Constants.VK_RCONTROL, Win32Constants.VK_CONTROL);
 
         if ((modifiers & KeyModifiers.Control) != 0)
         {
@@ -105,6 +114,26 @@ public sealed class Win32InputSimulator : IInputSimulator
         }
 
         SendInputs(inputs);
+    }
+
+    private static void AddReleaseIfPhysicallyDown(
+        List<User32.INPUT> inputs,
+        KeyModifiers requestedModifiers,
+        KeyModifiers flagToCheck,
+        params int[] virtualKeys)
+    {
+        if ((requestedModifiers & flagToCheck) != 0)
+        {
+            return;
+        }
+
+        foreach (int vk in virtualKeys)
+        {
+            if ((User32.GetAsyncKeyState(vk) & 0x8000) != 0)
+            {
+                inputs.Add(CreateVirtualKeyInput(vk, isKeyUp: true));
+            }
+        }
     }
 
     public void SendLeftArrows(int count)

@@ -82,6 +82,8 @@ public sealed class Win32ClipboardService : IClipboardService
         });
     }
 
+    public uint GetSequenceNumber() => User32.GetClipboardSequenceNumber();
+
     public object? BackupData()
     {
         return RunOnSta<object?>(() =>
