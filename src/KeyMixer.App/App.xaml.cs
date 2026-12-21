@@ -61,6 +61,11 @@ public partial class App : System.Windows.Application
         _clipboardService = new Win32ClipboardService();
         _soundService = new SoundService(_config);
         _autostartService = new AutostartService();
+        if (_config.AutostartEnabled && !_autostartService.IsEnabled())
+        {
+            _autostartService.SetEnabled(true);
+        }
+
         _layoutTracker = new PerWindowLayoutTracker();
 
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);

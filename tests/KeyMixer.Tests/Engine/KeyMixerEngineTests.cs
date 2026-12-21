@@ -241,4 +241,29 @@ public sealed class KeyMixerEngineTests
         Assert.False(hook.SuppressCurrentKey);
         Assert.Empty(sim.Actions);
     }
+
+    [Fact]
+    public void ConvertLastWord_AlsoConvertsTrailingPunctuationDelimiter()
+    {
+        var config = new AppConfig { AutoSwitchEnabled = false };
+        var hook = new FakeKeyboardHook();
+        var sim = new FakeInputSimulator();
+        var ctx = new FakeWindowContextProvider
+        {
+            Context = new(1, "notepad.exe", "Untitled", false, KeyboardLayout.En)
+        };
+        var clip = new FakeClipboardService();
+        var sound = new FakeSoundService();
+        using var engine = new KeyMixerEngine(config, hook, sim, ctx, clip, sound);
+
+        foreach (var c in "rfr")
+            engine.HandleKeyPress(CharKey(c));
+        engine.HandleKeyPress(CharKey('&', KeyModifiers.Shift, vk: 0x37));
+
+        engine.ExecuteAction(HotkeyAction.ConvertLastWordOrUndo);
+
+        Assert.Contains("BS:4", sim.Actions);
+        Assert.Contains("LAYOUT:Ru", sim.Actions);
+        Assert.Contains("TXT:как?", sim.Actions);
+    }
 }

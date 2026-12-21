@@ -4,48 +4,53 @@ using KeyMixer.Core.Models;
 namespace KeyMixer.Core.Text;
 
 /// <summary>
-/// Полная карта раскладок QWERTY &lt;-&gt; ЙЦУКЕН с сохранением регистра.
+/// Полная карта раскладок QWERTY &lt;-&gt; ЙЦУКЕН с сохранением регистра и знаков препинания (включая Shift-ряд).
 /// </summary>
 public static class LayoutMapper
 {
-    // ru -> en (строчные). Знаки препинания по спецификации:
-    // '.'->'/', ','->'?', 'ё'->'`', 'х'->'[', 'ъ'->']', 'ж'->';', 'э'->'\', 'б'->',', 'ю'->'.'.
-    private static readonly Dictionary<char, char> RuToEnLower = new()
+    // ru -> en (буквы и знаки препинания стандартной раскладки Windows ЙЦУКЕН -> US QWERTY).
+    private static readonly Dictionary<char, char> RuToEn = new()
     {
         ['й'] = 'q', ['ц'] = 'w', ['у'] = 'e', ['к'] = 'r', ['е'] = 't', ['н'] = 'y',
         ['г'] = 'u', ['ш'] = 'i', ['щ'] = 'o', ['з'] = 'p', ['х'] = '[', ['ъ'] = ']',
         ['ф'] = 'a', ['ы'] = 's', ['в'] = 'd', ['а'] = 'f', ['п'] = 'g', ['р'] = 'h',
-        ['о'] = 'j', ['л'] = 'k', ['д'] = 'l', ['ж'] = ';', ['э'] = '\\',
+        ['о'] = 'j', ['л'] = 'k', ['д'] = 'l', ['ж'] = ';', ['э'] = '\'',
         ['я'] = 'z', ['ч'] = 'x', ['с'] = 'c', ['м'] = 'v', ['и'] = 'b', ['т'] = 'n',
         ['ь'] = 'm', ['б'] = ',', ['ю'] = '.', ['ё'] = '`',
         ['.'] = '/', [','] = '?',
+        ['Х'] = '{', ['Ъ'] = '}', ['Ж'] = ':', ['Э'] = '"', ['Б'] = '<', ['Ю'] = '>', ['Ё'] = '~',
+        ['"'] = '@', ['№'] = '#', [';'] = '$', [':'] = '^', ['?'] = '&',
     };
 
-    // en -> ru (строчные): обратный маппинг плюс стандартная клавиша кавычки.
-    private static readonly Dictionary<char, char> EnToRuLower = BuildEnToRu();
-
-    private static Dictionary<char, char> BuildEnToRu()
+    // en -> ru (буквы и знаки препинания стандартной раскладки Windows US QWERTY -> ЙЦУКЕН).
+    // Раздельный словарь нужен из-за коллизий символов (например, '"', ';', ':', '?'),
+    // которые присутствуют в обеих раскладках на разных физических клавишах.
+    private static readonly Dictionary<char, char> EnToRu = new()
     {
-        var map = new Dictionary<char, char>();
-        foreach (var (ru, en) in RuToEnLower)
-            map[en] = ru;
-        map['\''] = 'э';
-        return map;
-    }
+        ['q'] = 'й', ['w'] = 'ц', ['e'] = 'у', ['r'] = 'к', ['t'] = 'е', ['y'] = 'н',
+        ['u'] = 'г', ['i'] = 'ш', ['o'] = 'щ', ['p'] = 'з', ['['] = 'х', [']'] = 'ъ',
+        ['a'] = 'ф', ['s'] = 'ы', ['d'] = 'в', ['f'] = 'а', ['g'] = 'п', ['h'] = 'р',
+        ['j'] = 'о', ['k'] = 'л', ['l'] = 'д', [';'] = 'ж', ['\''] = 'э',
+        ['z'] = 'я', ['x'] = 'ч', ['c'] = 'с', ['v'] = 'м', ['b'] = 'и', ['n'] = 'т',
+        ['m'] = 'ь', [','] = 'б', ['.'] = 'ю', ['`'] = 'ё',
+        ['/'] = '.', ['?'] = ',',
+        ['{'] = 'Х', ['}'] = 'Ъ', [':'] = 'Ж', ['"'] = 'Э', ['<'] = 'Б', ['>'] = 'Ю', ['~'] = 'Ё',
+        ['@'] = '"', ['#'] = '№', ['$'] = ';', ['^'] = ':', ['&'] = '?',
+    };
 
     public static string Convert(string text, KeyboardLayout targetLayout)
     {
         if (string.IsNullOrEmpty(text))
             return text;
 
-        var map = targetLayout == KeyboardLayout.Ru ? EnToRuLower : RuToEnLower;
+        var map = targetLayout == KeyboardLayout.Ru ? EnToRu : RuToEn;
         var sb = new StringBuilder(text.Length);
 
         foreach (var ch in text)
         {
             if (map.TryGetValue(ch, out var mapped))
             {
-                sb.Append(char.IsUpper(ch) ? char.ToUpperInvariant(mapped) : mapped);
+                sb.Append(mapped);
             }
             else if (char.IsUpper(ch) && map.TryGetValue(char.ToLowerInvariant(ch), out var mappedLower))
             {
@@ -63,9 +68,9 @@ public static class LayoutMapper
     public static KeyboardLayout DetectCharLayout(char ch)
     {
         var lower = char.ToLowerInvariant(ch);
-        if (RuToEnLower.ContainsKey(lower))
+        if (RuToEn.ContainsKey(ch) || RuToEn.ContainsKey(lower))
             return KeyboardLayout.Ru;
-        if (EnToRuLower.ContainsKey(lower))
+        if (EnToRu.ContainsKey(ch) || EnToRu.ContainsKey(lower))
             return KeyboardLayout.En;
         return KeyboardLayout.Unknown;
     }

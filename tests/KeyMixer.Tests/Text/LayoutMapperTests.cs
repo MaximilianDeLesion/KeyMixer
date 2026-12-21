@@ -12,6 +12,13 @@ public sealed class LayoutMapperTests
     [InlineData("привет", KeyboardLayout.En, "ghbdtn")]
     [InlineData("Привет.", KeyboardLayout.En, "Ghbdtn/")]
     [InlineData("руддщ цщкдв", KeyboardLayout.En, "hello world")]
+    [InlineData("ghbdtn&", KeyboardLayout.Ru, "привет?")]
+    [InlineData("привет?", KeyboardLayout.En, "ghbdtn&")]
+    [InlineData("&", KeyboardLayout.Ru, "?")]
+    [InlineData("`~@#$^&{}:\"<>?", KeyboardLayout.Ru, "ёЁ\"№;:?ХЪЖЭБЮ,")]
+    [InlineData("ёЁ\"№;:?ХЪЖЭБЮ,", KeyboardLayout.En, "`~@#$^&{}:\"<>?")]
+    [InlineData("э", KeyboardLayout.En, "'")]
+    [InlineData("'", KeyboardLayout.Ru, "э")]
     public void Convert_ConvertsBetweenRuAndEnPreservingCase(string input, KeyboardLayout target, string expected)
     {
         var actual = LayoutMapper.Convert(input, target);

@@ -465,10 +465,11 @@ public sealed class KeyMixerEngine : IDisposable
                 if (detection.ShouldSwitch)
                 {
                     var converted = LayoutMapper.Convert(word, detection.TargetLayout);
+                    var convertedDelimiter = LayoutMapper.Convert(delimiter.ToString(), detection.TargetLayout)[0];
                     _keyboardHook.SuppressCurrentKey = true;
                     _inputSimulator.SendBackspaces(word.Length);
                     _inputSimulator.SwitchLayout(ctx.WindowHandle, detection.TargetLayout);
-                    _inputSimulator.SendText(converted + delimiter);
+                    _inputSimulator.SendText(converted + convertedDelimiter);
 
                     _lastAutoSwitch = new LastAutoSwitchState(
                         word,
@@ -478,7 +479,7 @@ public sealed class KeyMixerEngine : IDisposable
                         detection.TargetLayout,
                         ctx.WindowHandle);
                     _lastWord = converted;
-                    _lastDelimiter = delimiter;
+                    _lastDelimiter = convertedDelimiter;
                     _lastWordLayout = detection.TargetLayout;
 
                     LayoutChanged?.Invoke(this, detection.TargetLayout);
@@ -530,13 +531,17 @@ public sealed class KeyMixerEngine : IDisposable
             var baseLayout = _lastWordLayout != KeyboardLayout.Unknown ? _lastWordLayout : ctx.CurrentLayout;
             var target = InferOppositeLayout(_lastWord, baseLayout);
             var converted = LayoutMapper.Convert(_lastWord, target);
+            var convertedDelimiter = _lastDelimiter.HasValue
+                ? LayoutMapper.Convert(_lastDelimiter.Value.ToString(), target)[0]
+                : (char?)null;
             var removeCount = _lastWord.Length + (_lastDelimiter.HasValue ? 1 : 0);
             _inputSimulator.SendBackspaces(removeCount);
             _inputSimulator.SwitchLayout(ctx.WindowHandle, target);
-            _inputSimulator.SendText(_lastDelimiter.HasValue
-                ? $"{converted}{_lastDelimiter.Value}"
+            _inputSimulator.SendText(convertedDelimiter.HasValue
+                ? $"{converted}{convertedDelimiter.Value}"
                 : converted);
             _lastWord = converted;
+            _lastDelimiter = convertedDelimiter;
             _lastWordLayout = target;
             LayoutChanged?.Invoke(this, target);
             PlaySound(SoundEventType.ManualConvert);
